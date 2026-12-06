@@ -1,0 +1,82 @@
+---
+title: "#TidyTuesday: Urban Green Space"
+author: "Sandy Bui"
+date-format: "long"
+format: html
+editor: visual
+---
+
+```{r}
+urban <- readr::read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-09-22/urban.csv")
+
+```
+
+
+```{r}
+#| label: fig-regional-shifts
+#| fig-width: 10
+#| fig-height: 9
+#| warning: false
+#| message: false
+
+library(tidyverse)
+library(ggridges)
+
+urban_clean <- urban |>
+  filter(
+    !is.na(cityCode),
+    !is.na(averageShareOfGreenAreaInCityUrbanAreaPct),
+    !is.na(sdgRegion)
+  ) |>
+  mutate(sdgRegion = str_squish(sdgRegion)) |>
+  add_count(sdgRegion, year) |>
+  filter(n >= 5) |>
+  mutate(
+    year_factor = factor(year, levels = c(2025, 2020, 2010, 2000, 1990)),
+    sdgRegion = str_wrap(sdgRegion, width = 30),
+    sdgRegion = fct_reorder(
+      sdgRegion,
+      averageShareOfGreenAreaInCityUrbanAreaPct,
+      .fun = median,
+      .desc = TRUE
+    )
+  )
+
+ggplot(urban_clean, aes(
+  x = averageShareOfGreenAreaInCityUrbanAreaPct,
+  y = year_factor,
+  fill = after_stat(x)
+)) +
+  geom_density_ridges_gradient(
+    scale = 1.25,
+    rel_min_height = 0.01,
+    quantile_lines = TRUE,
+    quantiles = 2,
+    color = "white",
+    linewidth = 0.4
+  ) +
+  scale_fill_viridis_c(option = "mako", direction = -1, name = "Green Area (%)") +
+  coord_cartesian(xlim = c(0, 60)) +
+  facet_wrap(~ sdgRegion, ncol = 2) +
+  labs(
+    title = "Shifts in Urban Green Space Share Across SDG Regions (1990–2025)",
+    subtitle = "City-level distribution of green area (%) by decade; vertical white lines mark regional medians",
+    x = "Green Area (% of City Urban Area)",
+    y = NULL,
+    caption = "Source: UN-Habitat Urban Indicators Database | #TidyTuesday"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    plot.subtitle = element_text(color = "gray30", margin = margin(b = 12)),
+    strip.text = element_text(face = "bold", size = 10),
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom"
+  )
+```
+
+
+```{r}
+ggsave("tidytuesday_urban_green.png", width = 10, height = 9, dpi = 300, bg = "white")
+```
+
